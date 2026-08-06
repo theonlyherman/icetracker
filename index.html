@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IceTrack - Windows 11 Hockey Card Collection Manager</title>
+    
+    <!-- PWA Settings & Mobile Meta -->
+    <meta name="theme-color" content="#0c0f16">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    <link rel="manifest" href="manifest.json">
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="styles.css">
+
+    <!-- Service Worker Registration -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('service-worker.js')
+                    .then(reg => console.log('[PWA] Service Worker registered scope:', reg.scope))
+                    .catch(err => console.error('[PWA] Service Worker registration failed:', err));
+            });
+        }
+    </script>
+</head>
+<body class="fluent-dark">
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="logo-icon">
+                        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+                    </svg>
+                    <span>IceTrack</span>
+                </div>
+            </div>
+            <nav class="sidebar-nav">
+                <button class="nav-btn active" data-tab="dashboard">
+                    <i data-lucide="layout-dashboard"></i>
+                    <span>Dashboard</span>
+                </button>
+                <button class="nav-btn" data-tab="collections">
+                    <i data-lucide="library"></i>
+                    <span>My Sets</span>
+                </button>
+                <button class="nav-btn" data-tab="settings">
+                    <i data-lucide="settings"></i>
+                    <span>Settings & Backup</span>
+                </button>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="status-indicator">
+                    <span class="dot connected" id="status-dot"></span>
+                    <span id="status-text">Cloud Database</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <header class="content-header">
+                <h1 id="view-title">Dashboard</h1>
+                <div class="header-actions">
+                    <div class="status-badge" id="header-status-badge">
+                        <i data-lucide="cloud"></i>
+                        <span>Online</span>
+                    </div>
+                    <span class="system-time" id="system-time">16:45 PM</span>
+                </div>
+            </header>
+
+            <div class="content-body">
+                <!-- Dashboard View -->
+                <section id="tab-dashboard" class="tab-content active">
+                    <div class="dashboard-grid">
+                        <!-- Summary Widget -->
+                        <div class="fluent-card summary-widget">
+                            <div class="widget-header">
+                                <h3>Total Stats</h3>
+                                <i data-lucide="trending-up" class="text-accent"></i>
+                            </div>
+                            <div class="widget-stats">
+                                <div class="stat-circle-container">
+                                    <svg class="progress-ring" width="120" height="120">
+                                        <circle class="progress-ring-circle-bg" stroke="rgba(255, 255, 255, 0.05)" stroke-width="10" fill="transparent" r="50" cx="60" cy="60" />
+                                        <circle class="progress-ring-circle" id="global-progress-circle" stroke="url(#blueGradient)" stroke-width="10" stroke-linecap="round" fill="transparent" r="50" cx="60" cy="60" stroke-dasharray="314.16" stroke-dashoffset="314.16" />
+                                        <!-- Gradient definition -->
+                                        <defs>
+                                            <linearGradient id="blueGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                                                <stop offset="0%" stop-color="#0078d4" />
+                                                <stop offset="100%" stop-color="#00b7c3" />
+                                            </linearGradient>
+                                        </defs>
+                                    </svg>
+                                    <div class="stat-percentage" id="global-percent">0%</div>
+                                </div>
+                                <div class="stat-details">
+                                    <div class="stat-item">
+                                        <span class="stat-label">Collected</span>
+                                        <span class="stat-value text-success" id="stat-collected">0</span>
+                                    </div>
+                                    <div class="stat-item">
+                                        <span class="stat-label">Needed</span>
+                                        <span class="stat-value text-warning" id="stat-needed">0</span>
+                                    </div>
+                                    <div class="stat-item">
+                                        <span class="stat-label">Total in Database</span>
+                                        <span class="stat-value" id="stat-total">0</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Quick Actions Widget -->
+                        <div class="fluent-card quick-actions-widget">
+                            <h3>Quick Actions</h3>
+                            <div class="actions-grid">
+                                <button class="action-btn" id="quick-create-btn">
+                                    <div class="action-icon-wrapper blue">
+                                        <i data-lucide="plus-circle"></i>
+                                    </div>
+                                    <span>Create New Set</span>
+                                </button>
+                                <button class="action-btn" id="quick-view-btn">
+                                    <div class="action-icon-wrapper purple">
+                                        <i data-lucide="library"></i>
+                                    </div>
+                                    <span>Browse Sets</span>
+                                </button>
+                                <button class="action-btn" id="quick-backup-btn">
+                                    <div class="action-icon-wrapper green">
+                                        <i data-lucide="database"></i>
+                                    </div>
+                                    <span>Export Backup</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recent Collections Section -->
+                    <div class="section-container">
+                        <div class="section-header">
+                            <h2>My Collection Sets</h2>
+                            <button class="text-link-btn" id="view-all-binders-link">View All</button>
+                        </div>
+                        <div class="binders-grid-preview" id="dashboard-binders-preview">
+                            <!-- Binders will be dynamically populated here -->
+                            <div class="empty-state-card">
+                                <i data-lucide="folder-open" class="empty-icon"></i>
+                                <p>No sets created yet.</p>
+                                <button class="btn btn-primary" id="dashboard-empty-create-btn">Create Your First Set</button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Sets View -->
+                <section id="tab-collections" class="tab-content">
+                    <div class="filters-bar">
+                        <div class="search-input-wrapper">
+                            <i data-lucide="search" class="search-icon"></i>
+                            <input type="text" id="binders-search" placeholder="Search sets by name or year...">
+                        </div>
+                        <div class="control-group" style="display: flex; align-items: center; gap: 8px;">
+                            <label for="binders-sort" class="control-label">Sort:</label>
+                            <select id="binders-sort" class="fluent-select">
+                                <option value="newest">Newest First</option>
+                                <option value="oldest">Oldest First</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-primary btn-with-icon" id="new-collection-btn">
+                            <i data-lucide="plus"></i>
+                            <span>New Set</span>
+                        </button>
+                        <button class="btn btn-secondary btn-with-icon" id="ud-wizard-btn">
+                            <i data-lucide="sparkles"></i>
+                            <span>Upper Deck Wizard</span>
+                        </button>
+                    </div>
+
+                    <div class="binders-grid" id="binders-grid-container">
+                        <!-- Populated dynamically -->
+                    </div>
+                </section>
+
+                <!-- Collection Detail View (Nested tab) -->
+                <section id="tab-collection-detail" class="tab-content">
+                    <div class="detail-header-card fluent-card">
+                        <button class="back-btn" id="detail-back-btn">
+                            <i data-lucide="arrow-left"></i>
+                            <span>Back to Sets</span>
+                        </button>
+                        <div class="detail-info-row">
+                            <div>
+                                <h2 id="detail-title">Upper Deck Series 1</h2>
+                                <span class="badge badge-secondary" id="detail-year">2023-24</span>
+                            </div>
+                            <div class="detail-actions">
+                                <button class="btn btn-secondary btn-with-icon" id="detail-edit-btn">
+                                    <i data-lucide="edit-3"></i>
+                                    <span>Rename/Edit</span>
+                                </button>
+                                <button class="btn btn-danger btn-with-icon" id="detail-delete-btn">
+                                    <i data-lucide="trash-2"></i>
+                                    <span>Delete Set</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Progress indicator -->
+                        <div class="detail-progress-container">
+                            <div class="progress-labels">
+                                <span id="detail-progress-text">0/0 Cards Collected</span>
+                                <span id="detail-progress-percent">0% Complete</span>
+                            </div>
+                            <div class="progress-bar-bg">
+                                <div class="progress-bar-fill" id="detail-progress-bar" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Cards Section -->
+                    <div class="cards-control-bar">
+                        <div class="search-input-wrapper flex-grow">
+                            <i data-lucide="search" class="search-icon"></i>
+                            <input type="text" id="cards-search" placeholder="Search cards by player name, number, team...">
+                        </div>
+
+                        <div class="control-group">
+                            <label for="filter-status" class="control-label">Status:</label>
+                            <select id="filter-status" class="fluent-select">
+                                <option value="all">All Cards</option>
+                                <option value="collected">Collected</option>
+                                <option value="needed">Needed</option>
+                            </select>
+                        </div>
+
+                        <div class="control-group">
+                            <label for="filter-category" class="control-label">Category:</label>
+                            <select id="filter-category" class="fluent-select">
+                                <option value="all">All Categories</option>
+                                <option value="Base">Base</option>
+                                <option value="Young Guns">Young Guns</option>
+                            </select>
+                        </div>
+
+                        <div class="view-toggle-buttons">
+                            <button class="view-toggle-btn active" id="view-grid-btn" title="Grid View">
+                                <i data-lucide="grid"></i>
+                            </button>
+                            <button class="view-toggle-btn" id="view-table-btn" title="List View">
+                                <i data-lucide="list"></i>
+                            </button>
+                        </div>
+
+                        <button class="btn btn-secondary btn-with-icon" id="add-card-btn">
+                            <i data-lucide="plus"></i>
+                            <span>Add Card</span>
+                        </button>
+                    </div>
+
+                    <!-- Cards Display Wrapper -->
+                    <div class="cards-view-wrapper" id="cards-display-container">
+                        <!-- Populated dynamically (grid or table format) -->
+                    </div>
+                </section>
+
+                <!-- Settings View -->
+                <section id="tab-settings" class="tab-content">
+                    <div class="fluent-card settings-card">
+                        <h2>Data Management</h2>
+                        <p class="settings-desc">Keep your hockey card tracker safe by downloading backups or importing data from another device.</p>
+                        
+                        <div class="settings-actions-list">
+                            <div class="settings-action-item">
+                                <div class="action-info">
+                                    <h4>Export Collections Data</h4>
+                                    <p>Download a copy of your collections database as a standard JSON file.</p>
+                                </div>
+                                <button class="btn btn-secondary btn-with-icon" id="export-backup-btn">
+                                    <i data-lucide="download"></i>
+                                    <span>Download JSON</span>
+                                </button>
+                            </div>
+
+                            <div class="settings-action-item">
+                                <div class="action-info">
+                                    <h4>Import Collections Data</h4>
+                                    <p>Restore your database from an existing backup JSON file. <strong class="text-danger">Warning: This will overwrite your current collections!</strong></p>
+                                </div>
+                                <div class="file-upload-wrapper">
+                                    <input type="file" id="import-file-input" accept=".json" style="display: none;">
+                                    <button class="btn btn-secondary btn-with-icon" id="trigger-import-btn">
+                                        <i data-lucide="upload"></i>
+                                        <span>Select Backup File</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="fluent-card settings-card mt-4">
+                        <h2>System Information</h2>
+                        <div class="system-info-grid">
+                            <div class="info-row">
+                                <span class="info-label">Application:</span>
+                                <span class="info-val">IceTrack Hockey Card Tracker</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Version:</span>
+                                <span class="info-val">1.0.0 (Windows 11 Edition)</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Persistence Type:</span>
+                                <span class="info-val">Local Server JSON File (`collections.json`)</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL DIALOGS -->
+
+    <!-- Create/Edit Collection Modal -->
+    <div class="fluent-modal" id="collection-modal">
+        <div class="modal-overlay"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-collection-title">Create New Collection Set</h3>
+                <button class="modal-close-btn" id="close-collection-modal">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            <form id="collection-form" class="modal-body">
+                <input type="hidden" id="modal-collection-id">
+                
+                <div class="form-group">
+                    <label for="collection-name" class="form-label">Set Name</label>
+                    <input type="text" id="collection-name" class="fluent-input" placeholder="e.g. Upper Deck Series 1" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="collection-year" class="form-label">Year / Season</label>
+                    <input type="text" id="collection-year" class="fluent-input" placeholder="e.g. 2023-24" required>
+                </div>
+
+                <!-- Add Set Creation Options (Only for New Sets) -->
+                <div id="new-set-helpers">
+                    <div class="form-divider"></div>
+                    <h4>Setup Cards List</h4>
+                    <p class="form-help-text">You can automatically populate cards to save time, or import them.</p>
+                    
+                    <div class="form-group">
+                        <label class="form-label">Populate Cards Method</label>
+                        <div class="radio-group">
+                            <label class="radio-label">
+                                <input type="radio" name="setup-method" value="empty" checked>
+                                <span>Create Empty Set</span>
+                            </label>
+                            <label class="radio-label">
+                                <input type="radio" name="setup-method" value="range">
+                                <span>Create Base Range (e.g. Card 1 to N)</span>
+                            </label>
+                            <label class="radio-label">
+                                <input type="radio" name="setup-method" value="bulk">
+                                <span>Bulk Paste Player Names</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Range inputs -->
+                    <div class="form-group hidden" id="setup-range-fields">
+                        <div class="form-row-2">
+                            <div>
+                                <label for="setup-range-start" class="form-label">Start Number</label>
+                                <input type="number" id="setup-range-start" class="fluent-input" value="1" min="1">
+                            </div>
+                            <div>
+                                <label for="setup-range-end" class="form-label">End Number</label>
+                                <input type="number" id="setup-range-end" class="fluent-input" value="250" min="1">
+                            </div>
+                        </div>
+                        <p class="form-help-text">Creates numbered placeholder cards (e.g., Card #1, Card #2...) which you can edit later.</p>
+                    </div>
+
+                    <!-- Bulk paste input -->
+                    <div class="form-group hidden" id="setup-bulk-fields">
+                        <label for="setup-bulk-text" class="form-label">Paste Player List (one player per line)</label>
+                        <textarea id="setup-bulk-text" class="fluent-textarea" placeholder="1. Connor Bedard - Blackhawks&#10;2. Connor McDavid - Oilers&#10;3. Auston Matthews - Maple Leafs"></textarea>
+                        <p class="form-help-text">Type or paste player list. Format: Number. Player Name - Team. Or just Player Name.</p>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" id="cancel-collection-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="save-collection-btn">Create Set</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add/Edit Card Modal -->
+    <div class="fluent-modal" id="card-modal">
+        <div class="modal-overlay"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-card-title">Add Card</h3>
+                <button class="modal-close-btn" id="close-card-modal">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            <form id="card-form" class="modal-body">
+                <input type="hidden" id="modal-card-id">
+                
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label for="card-number" class="form-label">Card Number</label>
+                        <input type="text" id="card-number" class="fluent-input" placeholder="e.g. 1" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="card-category" class="form-label">Category</label>
+                        <select id="card-category" class="fluent-select" required>
+                            <option value="Base">Base</option>
+                            <option value="Young Guns">Young Guns</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="card-name" class="form-label">Player Name</label>
+                    <input type="text" id="card-name" class="fluent-input" placeholder="e.g. Connor Bedard" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="card-team" class="form-label">Team Name</label>
+                    <input type="text" id="card-team" class="fluent-input" placeholder="e.g. Chicago Blackhawks" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Status</label>
+                    <div class="radio-group-horizontal">
+                        <label class="radio-label">
+                            <input type="radio" name="card-status" value="needed" checked>
+                            <span>Needed</span>
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="card-status" value="collected">
+                            <span>Collected</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" id="cancel-card-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="save-card-btn">Save Card</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Confirm Delete Modal -->
+    <div class="fluent-modal" id="delete-modal">
+        <div class="modal-overlay"></div>
+        <div class="modal-content text-center">
+            <div class="modal-header">
+                <h3>Delete Set</h3>
+                <button class="modal-close-btn" id="close-delete-modal">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <i data-lucide="alert-triangle" class="warning-large-icon text-danger"></i>
+                <p class="delete-warning-text">Are you sure you want to delete the set "<strong id="delete-collection-name">Upper Deck</strong>"? This will permanently delete all cards inside it. This action cannot be undone.</p>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" id="cancel-delete-modal">Cancel</button>
+                    <button type="button" class="btn btn-danger" id="confirm-delete-btn">Permanently Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Upper Deck Set Generator Modal -->
+    <div class="fluent-modal" id="ud-wizard-modal">
+        <div class="modal-overlay"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Upper Deck Set Generator</h3>
+                <button class="modal-close-btn" id="close-ud-wizard-modal">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            <form id="ud-wizard-form" class="modal-body">
+                <p class="form-help-text">Instantly generate standard Upper Deck Series 1 &amp; 2 sets for a range of years since 2010. Each set is generated with base cards and Young Guns categorized correctly.</p>
+                
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label for="ud-start-year" class="form-label">Start Year</label>
+                        <select id="ud-start-year" class="fluent-select">
+                            <option value="2010">2010-11</option>
+                            <option value="2011">2011-12</option>
+                            <option value="2012">2012-13</option>
+                            <option value="2013">2013-14</option>
+                            <option value="2014">2014-15</option>
+                            <option value="2015">2015-16</option>
+                            <option value="2016">2016-17</option>
+                            <option value="2017">2017-18</option>
+                            <option value="2018">2018-19</option>
+                            <option value="2019">2019-20</option>
+                            <option value="2020">2020-21</option>
+                            <option value="2021">2021-22</option>
+                            <option value="2022">2022-23</option>
+                            <option value="2023" selected>2023-24</option>
+                            <option value="2024">2024-25</option>
+                            <option value="2025">2025-26</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="ud-end-year" class="form-label">End Year</label>
+                        <select id="ud-end-year" class="fluent-select">
+                            <option value="2010">2010-11</option>
+                            <option value="2011">2011-12</option>
+                            <option value="2012">2012-13</option>
+                            <option value="2013">2013-14</option>
+                            <option value="2014">2014-15</option>
+                            <option value="2015">2015-16</option>
+                            <option value="2016">2016-17</option>
+                            <option value="2017">2017-18</option>
+                            <option value="2018">2018-19</option>
+                            <option value="2019">2019-20</option>
+                            <option value="2020">2020-21</option>
+                            <option value="2021">2021-22</option>
+                            <option value="2022">2022-23</option>
+                            <option value="2023">2023-24</option>
+                            <option value="2024">2024-25</option>
+                            <option value="2025" selected>2025-26</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Select Series to Generate</label>
+                    <div class="radio-group-horizontal">
+                        <label class="radio-label">
+                            <input type="radio" name="ud-series-select" value="both" checked>
+                            <span>Both (Series 1 &amp; 2)</span>
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="ud-series-select" value="1">
+                            <span>Series 1 Only</span>
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="ud-series-select" value="2">
+                            <span>Series 2 Only</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" id="cancel-ud-wizard-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="generate-ud-sets-btn">Generate Sets</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <script type="module" src="app.js"></script>
+</body>
+</html>

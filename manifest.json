@@ -1,0 +1,22 @@
+{
+  "short_name": "IceTrack",
+  "name": "IceTrack Hockey Card Tracker",
+  "description": "Premium hockey card collection tracker, optimized for offline use.",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ],
+  "start_url": "index.html",
+  "background_color": "#0c0f16",
+  "theme_color": "#0078d4",
+  "display": "standalone",
+  "orientation": "portrait"
+}
